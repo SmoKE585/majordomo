@@ -104,3 +104,22 @@ $out['PASSWORD_SET'] = ($rec['PASSWORD'] != '') ? 1 : 0;
 // Password hashes are never rendered; the template only needs the state flag.
 unset($out['PASSWORD']);
 
+// Для сохранённого пользователя администратор может посмотреть и отозвать ключи.
+$out['USER_PASSKEYS_HTML'] = '';
+if ((int)$rec['ID'] > 0) {
+    require_once(ROOT . 'lib/ui/MDJUI.php');
+    $passkeySession = \MajorDoMo\Core\Core::session();
+    $currentUser = $passkeySession->user();
+    $canRegister = (int)($currentUser['id'] ?? 0) === (int)$rec['ID'] && $out['PASSWORD_SET'];
+    $body = '<div class="md-ui-form-stack"><div data-passkey-list aria-live="polite">Загрузка…</div>';
+    if ($canRegister) {
+        $body .= MDJUI::input(array('id' => 'passkey-name', 'label' => 'Название нового ключа', 'attrs' => array('maxlength' => 190, 'placeholder' => 'Например, мой телефон')));
+        $body .= MDJUI::button('Добавить ключ', array('type' => 'button', 'icon' => 'key', 'attrs' => array('data-passkey-register' => true)));
+    }
+    $body .= '<p data-passkey-status role="status" class="small mb-0"></p></div>';
+    $out['USER_PASSKEYS_HTML'] = MDJUI::card(array('title' => 'Ключи доступа', 'icon' => 'key', 'heading_level' => 2,
+        'attrs' => array('data-md-passkeys' => true, 'data-user' => (int)$rec['ID'], 'data-csrf' => $passkeySession->csrfToken(),
+            'data-endpoints' => json_encode(\MajorDoMo\Core\Http\Routes::passkeyEndpoints(), JSON_THROW_ON_ERROR)),
+    ), $body);
+}
+

@@ -15,6 +15,8 @@ final class Routes
         'auth.passkeys.register.options' => array('panel/passkeys/register/options', 'passkey-register-options'),
         'auth.passkeys.register' => array('panel/passkeys/register', 'passkey-register'),
         'auth.passkeys.delete' => array('panel/passkeys/delete', 'passkey-delete'),
+        'auth.passkeys.users.list' => array('panel/passkeys/users/list', 'passkey-admin-list'),
+        'auth.passkeys.users.delete' => array('panel/passkeys/users/delete', 'passkey-admin-delete'),
     );
 
     public static function url(string $name, array $parameters = array(), ?string $root = null): string

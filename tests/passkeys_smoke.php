@@ -24,10 +24,10 @@ mkdir($root);
 try {
     Config::boot($root);
     $db = new PDO('sqlite::memory:', null, null, array(PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION));
-    $db->exec('CREATE TABLE users (ID INTEGER PRIMARY KEY,USERNAME TEXT,NAME TEXT,PASSWORD TEXT,IS_ADMIN INTEGER,LINKED_OBJECT TEXT); CREATE TABLE objects (ID INTEGER PRIMARY KEY,TITLE TEXT,CLASS_ID INTEGER); CREATE TABLE classes (ID INTEGER PRIMARY KEY,TITLE TEXT)');
+    $db->exec('CREATE TABLE users (ID INTEGER PRIMARY KEY,USERNAME TEXT,NAME TEXT,PASSWORD TEXT,IS_ADMIN INTEGER,LINKED_OBJECT TEXT,IS_DEFAULT INTEGER DEFAULT 0); CREATE TABLE objects (ID INTEGER PRIMARY KEY,TITLE TEXT,CLASS_ID INTEGER); CREATE TABLE classes (ID INTEGER PRIMARY KEY,TITLE TEXT)');
     foreach (Schema::passkeyStatements(true) as $statement) $db->exec($statement);
     $db->exec(Schema::userSessionsSql(true));
-    $db->prepare('INSERT INTO users VALUES (?,?,?,?,?,?)')->execute(array(1, 'user', 'User', Passwords::hash('fixture-password'), 1, ''));
+    $db->prepare('INSERT INTO users (ID,USERNAME,NAME,PASSWORD,IS_ADMIN,LINKED_OBJECT) VALUES (?,?,?,?,?,?)')->execute(array(1, 'user', 'User', Passwords::hash('fixture-password'), 1, ''));
     $users = new UserAccounts($db); $keys = $users->passkeys();
     $public = static fn(object $options) => json_decode(json_encode($options, JSON_THROW_ON_ERROR), true, 64, JSON_THROW_ON_ERROR);
     $options = $public($keys->options('https://web.example.test', 1));
@@ -64,6 +64,11 @@ try {
     reject(fn() => $keys->authenticate($assertion('https://web.example.test', 2, encode(random_bytes(32)))), 'invalid_passkey');
     ensure($keys->authenticate($assertion('https://web.example.test', 2))['id'] === 1, 'Cross-origin key login');
     reject(fn() => $keys->authenticate($assertion('https://example.test', 2)), 'invalid_passkey');
+    $db->prepare('INSERT INTO users (ID,USERNAME,NAME,PASSWORD,IS_ADMIN,LINKED_OBJECT) VALUES (?,?,?,?,?,?)')->execute(array(2, 'other', 'Other user', '', 0, ''));
+    ensure($keys->list(2) === array(), 'Another user has an independent key list');
+    reject(fn() => $keys->delete(2, $registered[0]['id']), 'not_found');
+    $db->exec("UPDATE users SET PASSWORD='' WHERE ID=1");
+    ensure($keys->list(1)[0]['active'] === false, 'Administrator can view invalidated keys after user password is removed');
     ensure($keys->delete(1, $registered[0]['id'])['keys'] === array(), 'Key deleted');
     reject(fn() => $keys->authenticate($assertion('https://example.test', 3)), 'invalid_passkey');
     echo "Passkeys smoke: registration, cross-origin login, token issuance, replay, owner and deletion passed\n";

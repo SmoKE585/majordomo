@@ -35,6 +35,8 @@ try {
     $pdo = ApiFixture::pdo($root);
     $statement = $pdo->prepare('INSERT INTO users (ID,USERNAME,NAME,PASSWORD,IS_ADMIN) VALUES (2,?,?,?,1)');
     $statement->execute(array('admin', 'Admin', hash('sha512', 'admin-secret')));
+    foreach (\MajorDoMo\Core\Api\Schema::passkeyStatements(true) as $sql) $pdo->exec($sql);
+    $pdo->prepare('INSERT INTO auth_passkeys (ID,USER_ID,USER_STAMP,CREDENTIAL_HASH,CREDENTIAL_ID,USER_HANDLE,PUBLIC_KEY,SIGN_COUNT,NAME,CREATED_AT) VALUES (?,?,?,?,?,?,?,?,?,?)')->execute(array(7, 1, str_repeat('0', 64), str_repeat('a', 64), 'fixture', 'fixture', 'fixture', 0, 'Old phone', time()));
     check($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite' && getenv('APP_ENV') === 'testing' && getenv('DB_HOST') === '', 'Confirmed isolated SQLite');
     foreach (array('public', 'templates/auth', 'lib/ui') as $directory) mkdir($root . '/' . $directory, 0700, true);
     foreach (array('admin', 'api', 'nf', 'index') as $entry) file_put_contents($root . '/public/' . $entry . '.php', '<?php');
@@ -71,6 +73,17 @@ try {
     check($status === 303 && $headers['location'] === '/panel/', 'Administrator login succeeds');
     [$status, $html] = request('GET', '/panel/'); $token = csrf($html);
     check($status === 200 && $token !== '', 'Protected shell exposes only CSRF');
+    $passkeyHeaders = array('Content-Type' => 'application/json', 'Origin' => $base, 'X-CSRF-Token' => $token);
+    [$status] = request('POST', '/panel/passkeys/users/list', '{"userId":1}', $passkeyHeaders, false);
+    check($status === 401, 'User passkey management requires admin session');
+    [$status] = request('POST', '/panel/passkeys/users/list', '{"userId":1}', array('Content-Type' => 'application/json', 'Origin' => $base));
+    check($status === 403, 'User passkey management requires CSRF');
+    [$status, , , $data] = request('POST', '/panel/passkeys/users/list', '{"userId":1}', $passkeyHeaders);
+    check($status === 200 && $data['data']['keys'][0]['name'] === 'Old phone' && !$data['data']['keys'][0]['active'], 'Admin can list another user’s invalidated passkey');
+    [$status] = request('POST', '/panel/passkeys/users/delete', '{"userId":2,"id":7}', $passkeyHeaders);
+    check($status === 404, 'Passkey removal is scoped to selected user');
+    [$status, , , $data] = request('POST', '/panel/passkeys/users/delete', '{"userId":1,"id":7}', $passkeyHeaders);
+    check($status === 200 && $data['data']['keys'] === array(), 'Admin can remove selected user passkey');
     [$status] = request('GET', '/panel/users/2.html', '', array('Sec-Fetch-Site' => 'none'));
     check($status === 200, 'Admin deep-link bookmark works');
     [$status] = request('GET', '/panel/users/2/delete.html', '', array('Sec-Fetch-Site' => 'cross-site'));

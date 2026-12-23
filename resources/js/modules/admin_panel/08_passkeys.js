@@ -15,6 +15,10 @@ function prepareOptions(options) {
 }
 
 async function request(root, action, body = {}) {
+    if (root.dataset.user && ['passkey-list', 'passkey-delete'].includes(action)) {
+        body = { ...body, userId: Number(root.dataset.user) };
+        action = action === 'passkey-list' ? 'passkey-admin-list' : 'passkey-admin-delete';
+    }
     const response = await fetch(JSON.parse(root.dataset.endpoints)[action], {
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-Token': root.dataset.csrf },
@@ -49,7 +53,8 @@ function renderKeys(root, keys) {
         const info = document.createElement('div');
         const name = document.createElement('strong'); name.textContent = key.name;
         const detail = document.createElement('div'); detail.className = 'small text-body-secondary';
-        detail.textContent = key.active ? `Создан ${new Date(key.created_at * 1000).toLocaleDateString('ru-RU')}` : 'Ключ отозван';
+        detail.textContent = `Создан ${new Date(key.created_at * 1000).toLocaleDateString('ru-RU')}`;
+        if (!key.active) detail.textContent += ' · Ключ отозван';
         if (key.last_used_at) detail.textContent += ` · Вход ${new Date(key.last_used_at * 1000).toLocaleDateString('ru-RU')}`;
         info.append(name, detail);
         const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'md-btn md-btn--danger md-btn--sm'; remove.textContent = 'Удалить';
@@ -77,11 +82,18 @@ if (login && supported) {
     }));
 }
 
-const manager = document.querySelector('[data-md-passkeys]');
-if (manager) {
+const mountedManagers = new WeakSet();
+
+function mountManager(manager) {
+    if (mountedManagers.has(manager)) return;
+    mountedManagers.add(manager);
     const status = manager.querySelector('[data-passkey-status]');
     const button = manager.querySelector('[data-passkey-register]');
-    request(manager, 'passkey-list').then(({ keys }) => renderKeys(manager, keys)).catch((error) => { status.textContent = message(error); });
+    request(manager, 'passkey-list').then(({ keys }) => renderKeys(manager, keys)).catch((error) => {
+        manager.querySelector('[data-passkey-list]').textContent = 'Не удалось загрузить ключи.';
+        status.textContent = message(error);
+    });
+    if (!button) return;
     button.disabled = !supported;
     if (!supported) status.textContent = 'Создание ключей недоступно в этом браузере.';
     button.addEventListener('click', () => run(button, status, async () => {
@@ -92,9 +104,19 @@ if (manager) {
             attestationObject: encode(credential.response.attestationObject), name: manager.querySelector('#passkey-name').value.trim(),
         });
         renderKeys(manager, result.keys);
+        manager.querySelector('#passkey-name').value = '';
         status.textContent = 'Ключ добавлен.';
     }));
 }
+
+function mountManagers() {
+    document.querySelectorAll('[data-md-passkeys]').forEach(mountManager);
+}
+
+mountManagers();
+window.MDJAdminPanel?.addBootTask('passkey-managers', mountManagers);
+document.addEventListener('md:part-load', mountManagers);
+document.addEventListener('md:drawer-opened', mountManagers);
 
 const offer = document.querySelector('[data-md-passkey-offer]');
 if (offer && supported) {

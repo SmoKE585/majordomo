@@ -12,6 +12,7 @@ use MajorDoMo\Core\Api\HookContext;
  * Изменения: 2026-10-22 — удалено исключение для упразднённого /objects/.
  * Изменения: 2026-10-22 — проверенный webhook пропускает только собственный вызов.
  * Изменения: 2026-12-22 — вход и управление собственными ключами WebAuthn.
+ * Изменения: 2026-12-22 — администратор может просматривать и отзывать ключи выбранного пользователя.
  */
 final class AuthGate
 {
@@ -49,7 +50,7 @@ final class AuthGate
             }
             if (!RequestGuard::allowed($session, $_SERVER, $_POST)) $this->failure(403, 'csrf_failed', 'Запрос отклонён. Обновите страницу.');
             if ($operation === 'passkeys') $this->passkeyPage($session);
-            if (in_array($operation, array('passkey-list', 'passkey-register-options', 'passkey-register', 'passkey-delete'), true)) $this->passkeyAction($session, $operation, $user);
+            if (in_array($operation, array('passkey-list', 'passkey-register-options', 'passkey-register', 'passkey-delete', 'passkey-admin-list', 'passkey-admin-delete'), true)) $this->passkeyAction($session, $operation, $user);
             if ($operation === 'logout') {
                 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !$session->checkCsrf($_POST['_md_csrf'] ?? null)) $this->failure(403, 'csrf_failed', 'Запрос отклонён.');
                 $this->attempts()->record('logout', $this->clientIp(), $user['username']);
@@ -121,6 +122,15 @@ final class AuthGate
             case 'passkey-delete':
                 if (!is_int($body['id'] ?? null) || $body['id'] < 1) $this->failure(422, 'validation_failed', 'Некорректный ключ.');
                 $data = $keys->delete((int)$user['id'], $body['id']); break;
+            case 'passkey-admin-list':
+            case 'passkey-admin-delete':
+                // Эти операции доступны только проверенной cookie-сессии администратора.
+                if (!is_int($body['userId'] ?? null) || $body['userId'] < 1) $this->failure(422, 'validation_failed', 'Некорректный пользователь.');
+                try { $users->find($body['userId']); }
+                catch (\InvalidArgumentException $error) { $this->failure(404, 'not_found', 'Пользователь не найден.'); }
+                if ($operation === 'passkey-admin-list') { $data = array('keys' => $keys->list($body['userId'])); break; }
+                if (!is_int($body['id'] ?? null) || $body['id'] < 1) $this->failure(422, 'validation_failed', 'Некорректный ключ.');
+                $data = $keys->delete($body['userId'], $body['id']); break;
             default: $this->failure(404, 'not_found', 'Маршрут не найден.');
         }
         header('Cache-Control: no-store');

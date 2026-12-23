@@ -8,7 +8,9 @@ use MajorDoMo\Core\Api\ApiException;
 use MajorDoMo\Core\Config;
 use MajorDoMo\Core\Users\UserAccounts;
 
-/** Серверные ключи доступа: одна база для панели и пользовательского API. */
+/** Серверные ключи доступа: одна база для панели и пользовательского API.
+ * 2026-12-22 — просмотр и отзыв ключей пользователя при отключённом пароле.
+ */
 final class Passkeys
 {
     public function __construct(private UserAccounts $users, private \mysqli|\PDO $connection) {}
@@ -79,10 +81,13 @@ final class Passkeys
     public function list(int $userId): array
     {
         $user = $this->users->userState($userId);
-        if ($user === null) $this->denied();
+        if ($user === null) {
+            try { $this->users->find($userId); }
+            catch (\InvalidArgumentException $error) { throw new ApiException(404, 'not_found', 'Пользователь не найден.'); }
+        }
         $keys = $this->query('SELECT ID,NAME,CREATED_AT,LAST_USED_AT,USER_STAMP FROM auth_passkeys WHERE USER_ID=? ORDER BY ID DESC', array($userId));
         return array_map(fn($key) => array('id' => (int)$key['ID'], 'name' => $key['NAME'], 'created_at' => (int)$key['CREATED_AT'],
-            'last_used_at' => $key['LAST_USED_AT'] === null ? null : (int)$key['LAST_USED_AT'], 'active' => hash_equals($key['USER_STAMP'], $user['stamp'])), $keys);
+            'last_used_at' => $key['LAST_USED_AT'] === null ? null : (int)$key['LAST_USED_AT'], 'active' => $user !== null && hash_equals($key['USER_STAMP'], $user['stamp'])), $keys);
     }
 
     public function delete(int $userId, int $id): array
