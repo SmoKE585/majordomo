@@ -51,6 +51,7 @@ import '../css/ai-editor.css';
 import './modules/admin_panel/00_runtime.js';
 import './modules/admin_panel/05_auth.js';
 import './modules/admin_panel/08_passkeys.js';
+import './modules/admin_panel/09_cycle_startup.js';
 import './modules/admin_panel/07_api.js';
 import './modules/admin_panel/06_websockets.js';
 import './modules/admin_panel/10_core.js';

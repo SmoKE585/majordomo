@@ -1,6 +1,8 @@
 <?php
 
-/** Owns only its child processes; polling and output reads never wait for child output. */
+/** Owns only its child processes; polling and output reads never wait for child output.
+ * 2026-12-23 — PID последней проверки процесса доступен без повторного proc_get_status.
+ */
 class Threads
 {
     public $phpPath = 'php';
@@ -14,6 +16,7 @@ class Threads
     private $readOffsets = array();
     private $closedDetails = array();
     private $pendingClosed = '';
+    private $runningPids = array();
 
     public function newThread($filename, $params = array())
     {
@@ -108,6 +111,11 @@ class Threads
         return $status;
     }
 
+    public function runningPid($id): int
+    {
+        return isset($this->handles[$id]) ? (int)($this->runningPids[$id] ?? 0) : 0;
+    }
+
     public function takeClosedDetails($id): array
     {
         $details = $this->closedDetails[$id] ?? array();
@@ -169,7 +177,7 @@ class Threads
         proc_close($this->handles[$id]);
         if (isset($this->temporaryFiles[$id])) unlink($this->temporaryFiles[$id]);
         unset($this->temporaryFiles[$id], $this->readOffsets[$id]);
-        unset($this->handles[$id], $this->pipes[$id], $this->commandLines[$id], $this->tails[$id], $this->logFiles[$id]);
+        unset($this->handles[$id], $this->pipes[$id], $this->commandLines[$id], $this->tails[$id], $this->logFiles[$id], $this->runningPids[$id]);
         return $result;
     }
 
@@ -216,6 +224,7 @@ class Threads
             $result .= $this->readOutput($id);
             $status = proc_get_status($this->handles[$id]);
             if (!$status['running']) $result .= $this->reap($id, $status);
+            else $this->runningPids[$id] = (int)$status['pid'];
         }
         usleep(100000);
         return $result;

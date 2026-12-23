@@ -3,11 +3,13 @@ namespace MajorDoMo\Core\Auth;
 use MajorDoMo\Core\Http\Session;
 use MajorDoMo\Core\Users\UserAccounts;
 
-/** Изменения: 2026-12-22 — создание сеанса администратора после WebAuthn. */
+/** Изменения: 2026-12-22 — создание сеанса администратора после WebAuthn.
+ * 2026-12-23 — фоновый опрос запуска не продлевает время бездействия.
+ */
 final class Authentication
 {
     public function __construct(private Session $session, private UserAccounts $users) {}
-    public function current(?int $now = null): ?array
+    public function current(?int $now = null, bool $touch = true): ?array
     {
         $now ??= time();
         $auth = $_SESSION['md_admin'] ?? null;
@@ -18,7 +20,7 @@ final class Authentication
             $this->session->logout();
             return null;
         }
-        $_SESSION['md_admin']['last'] = $now;
+        if ($touch) $_SESSION['md_admin']['last'] = $now;
         $_SESSION['md_admin']['username'] = $user['username'];
         $_SESSION['md_admin']['name'] = $user['name'];
         return $user;

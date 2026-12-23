@@ -10425,3 +10425,15 @@ body.md-admin-shell .md-notifications-module-badge:focus-visible {
   outline: 2px solid var(--md-ui-primary);
   outline-offset: -2px;
 }
+/* Страница ожидания запуска; использует штатные карточки, progress и badges. */
+.md-startup .md-auth__main { max-width: 560px; }
+.md-startup-progress { display: grid; gap: 8px; }
+.md-startup-main { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--md-ui-radius); background: var(--md-ui-bg-soft); font-weight: 500; }
+.md-startup-main .ti { font-size: 20px; color: var(--md-ui-primary); }
+.md-startup-main .ti-loader-2 { animation: md-startup-spin 1.2s linear infinite; }
+@keyframes md-startup-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .md-startup-main .ti-loader-2 { animation: none; } }
+.md-startup-cycles { display: grid; gap: 4px; max-height: min(42vh, 360px); overflow-y: auto; }
+.md-startup-cycle { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--md-ui-border); font-size: 13px; }
+.md-startup-cycle span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.md-startup-cycle .md-badge { flex-shrink: 0; }

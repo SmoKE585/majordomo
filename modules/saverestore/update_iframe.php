@@ -506,7 +506,7 @@ if ($backup) {
                 // composer/npm/миграций; отдельный reboot-флаг здесь не нужен.
                 saverestoreFrameLog(LANG_UPDATEBACKUP_REBOOT_WELL_DONE, 'success');
                 sleep(2);
-                saverestoreFrameRedirect(LANG_UPDATEBACKUP_UPDATE_GET_DONE);
+                saverestoreFrameRedirect('Обновление файлов завершено. Ожидаем запуск циклов.', false, \MajorDoMo\Core\Http\Routes::url('panel.startup.index', array('after_update' => 'system')));
             }
         } else {
             saverestoreFrameFinishError('Не удалось применить системное обновление');

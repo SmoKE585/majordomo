@@ -7,6 +7,7 @@ use MajorDoMo\Core\Core;
 /**
  * Применение команд управления внутри супервизора.
  * 2026-10-25 — исчерпавший попытки цикл ждёт явного запуска.
+ * 2026-12-23 — публикация состояния запущенных процессов для админки.
  *
  * `cycle.php` owns the child processes. This class is deliberately small: it
  * translates the persistent desired state into the existing start/stop queues,
@@ -46,9 +47,9 @@ final class CycleSupervisor
         }
     }
 
-    public function touch(): void
+    public function touch(?array $runtime = null): void
     {
-        $this->store->touchSupervisor();
+        $this->store->touchSupervisor($runtime);
     }
 
     public function shutdown(): void

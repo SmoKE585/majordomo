@@ -558,6 +558,7 @@ $cycleWatchdog = new \MajorDoMo\Core\Cycles\CycleWatchdog(
     defined('JOBS_EXECUTION_TIMEOUT') ? (int)JOBS_EXECUTION_TIMEOUT : 300
 );
 $to_start = $to_stop = $started_when = $is_running = $expected_exits = array();
+$startupPending = true;
 $mainReadiness = new \MajorDoMo\Core\Cycles\CycleReadiness(ROOT);
 $mayStartCycle = static function (string $title) use (&$is_running, $threads, $mainReadiness): bool {
     if ($title === 'cycle_main' || !\MajorDoMo\Core\Config::bool('WAIT_FOR_MAIN_CYCLE', true)) return true;
@@ -703,7 +704,8 @@ while (true) {
             }
         }
         if ($unpaused === array()) $cycleMaintenance->acknowledge($cycleUpdate);
-        $cycleSupervisor->touch();
+        $startupPending = true;
+        $cycleSupervisor->touch(array('updating' => true, 'startup_pending' => true, 'cycles' => array()));
         $supervisorFailures = 0;
         sleep(1);
         continue;
@@ -920,8 +922,29 @@ while (true) {
             }
         }
 
-        $cycleSupervisor->touch();
         $cycleSupervisor->reconcile($cycleTitles, $is_running, $to_start, $to_stop);
+        // Используем только уже полученные результаты проверки процессов и heartbeat.
+        // Снимок нужен странице ожидания даже тогда, когда хранилище кэша недоступно.
+        $startupRuntime = array();
+        $startupEntries = $cycleStateStore->entries();
+        $startupComplete = true;
+        foreach ($cycleTitles as $startupTitle) {
+            $pid = isset($is_running[$startupTitle]) ? $threads->runningPid($is_running[$startupTitle]) : 0;
+            $heartbeat = (int)($cyclesTimestamps[$startupTitle . 'Run'] ?? 0);
+            $started = (int)($started_when[$startupTitle] ?? 0);
+            $online = $pid > 0 && $started > 0 && $heartbeat >= $started && $heartbeat <= time() + 5
+                && time() - $heartbeat < $cycleWatchdog->timeout($startupTitle);
+            $startupRuntime[$startupTitle] = array('pid' => $pid, 'online' => $online, 'stopping' => isset($to_stop[$startupTitle]),
+                'started_at' => $started, 'heartbeat_at' => $heartbeat);
+            $entry = $startupEntries[$startupTitle] ?? array();
+            if (($entry['desired'] ?? 'running') === 'running' && (!$online || isset($to_stop[$startupTitle]) || !empty($entry['failure']))) $startupComplete = false;
+        }
+        $mainRuntime = $startupRuntime['cycle_main'] ?? array();
+        $mainReadyNow = !empty($mainRuntime['online']) && empty($mainRuntime['stopping']) && $mainReadiness->ready((int)($mainRuntime['pid'] ?? 0));
+        $startupRestarting = isRebootRequired() || $cycleReloadStarted > 0;
+        if (!$mainReadyNow || $startupRestarting) $startupPending = true;
+        elseif ($startupComplete && !$cycleStateStore->isHeld()) $startupPending = false;
+        $cycleSupervisor->touch(array('updating' => $startupRestarting, 'startup_pending' => $startupPending, 'cycles' => $startupRuntime));
         // Recover even if a controller exception interrupted handling a close notification.
         // Only report after a second tick: a process that just exited still has its
         // close notification in flight, and an update pause may have stopped it on purpose.

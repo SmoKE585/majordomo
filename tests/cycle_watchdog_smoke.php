@@ -74,6 +74,7 @@ namespace MajorDoMo\Core {
     class Config {
         public static function int($key, $default = 0) { return 10; }
         public static function arrayValue($key) { return array(); }
+        public static function bool($key, $default = false) { return $key === 'WAIT_FOR_MAIN_CYCLE' ? false : $default; }
     }
     class Core {
         public static function cache() { return new class {
@@ -177,6 +178,7 @@ try {
             . 'require_once ' . var_export($project . '/lib/threads.php', true) . ";\n"
             . 'require_once ' . var_export($project . '/lib/core/Cycles/CycleWatchdog.php', true) . ";\n"
             . 'require_once ' . var_export($project . '/lib/core/ErrorDetails.php', true) . ";\n"
+            . 'require_once ' . var_export($project . '/lib/core/Cycles/CycleReadiness.php', true) . ";\n"
             . 'require_once ' . var_export($project . '/lib/core/Cycles/CycleStateStore.php', true) . ";\n"
             . 'require_once ' . var_export($project . '/lib/core/Cycles/CycleMaintenance.php', true) . ";\n"
             . 'require_once ' . var_export($directory . '/CycleSupervisor.php', true) . ";\n"
@@ -195,7 +197,7 @@ try {
         $started = microtime(true);
         $outputPath = $directory . '/stdout.txt';
         $errorPath = $directory . '/stderr.txt';
-        $process = proc_open(array(PHP_BINARY, '-n', $directory . '/controller.php'), array(0=>array('pipe','r'),1=>array('file',$outputPath,'w'),2=>array('file',$errorPath,'w')), $pipes, $directory);
+        $process = proc_open(array(PHP_BINARY, $directory . '/controller.php'), array(0=>array('pipe','r'),1=>array('file',$outputPath,'w'),2=>array('file',$errorPath,'w')), $pipes, $directory);
         if (!is_resource($process)) throw new RuntimeException('Cannot start isolated supervisor fixture');
         $fixtureProcesses[] = $process;
         fclose($pipes[0]);

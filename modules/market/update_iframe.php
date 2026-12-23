@@ -93,7 +93,7 @@ function marketFrameSuccessText($message)
     return $text;
 }
 
-function marketFrameRedirect($message, $is_error = false)
+function marketFrameRedirect($message, $is_error = false, $redirectUrl = null)
 {
     $state = $is_error ? 'error' : 'success';
     $arg = $is_error ? 'err_msg' : 'ok_msg';
@@ -104,7 +104,7 @@ function marketFrameRedirect($message, $is_error = false)
     if ($message === '') {
         $message = $is_error ? 'Операция не выполнена.' : 'Операция завершена.';
     }
-    $url = ROOTHTML . 'admin.php?md=panel&action=market&' . $arg . '=' . urlencode($message);
+    $url = $redirectUrl ?? ROOTHTML . 'admin.php?md=panel&action=market&' . $arg . '=' . urlencode($message);
 
     if ($is_error) {
         mdjFlashError($message);
@@ -490,7 +490,7 @@ if ($mode2 == 'update_all') {
         $mkt->echonow("Rebooting system ... ");
         setRebootRequired('market_update_all');
         $mkt->echonow(" OK<br/> ", 'green');
-        marketFrameRedirect($res);
+        marketFrameRedirect('Обновления применены. Ожидаем запуск циклов.', false, \MajorDoMo\Core\Http\Routes::url('panel.startup.index', array('after_update' => 'modules')));
     }
 }
 

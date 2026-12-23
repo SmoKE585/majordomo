@@ -42,6 +42,7 @@ try {
     foreach (array('admin', 'api', 'nf', 'index') as $entry) file_put_contents($root . '/public/' . $entry . '.php', '<?php');
     file_put_contents($root . '/lib/ui/MDJUI.php', '<?php require ' . var_export($project . '/lib/ui/MDJUI.php', true) . ';');
     file_put_contents($root . '/templates/auth/login.php', '<?php require ' . var_export($project . '/templates/auth/login.php', true) . ';');
+    file_put_contents($root . '/templates/auth/startup.php', '<?php require ' . var_export($project . '/templates/auth/startup.php', true) . ';');
     $socket = stream_socket_server('tcp://127.0.0.1:0', $errno, $message); $address = stream_socket_get_name($socket, false); fclose($socket); $base = 'http://' . $address;
     $env = getenv(); $env['MJD_AUTH_FIXTURE_ROOT'] = $root;
     $server = proc_open(array(PHP_BINARY, '-S', $address, __DIR__ . '/fixtures/auth_http_router.php'), array(0 => array('pipe', 'r'), 1 => array('file', $root . '/http.log', 'a'), 2 => array('file', $root . '/http.log', 'a')), $pipes, $project, $env, array('bypass_shell' => true));
@@ -73,6 +74,18 @@ try {
     check($status === 303 && $headers['location'] === '/panel/', 'Administrator login succeeds');
     [$status, $html] = request('GET', '/panel/'); $token = csrf($html);
     check($status === 200 && $token !== '', 'Protected shell exposes only CSRF');
+    [$status] = request('GET', '/panel/startup/status', '', array('Accept' => 'application/json'), false);
+    check($status === 401, 'Startup status requires administrator session');
+    [$status, $html] = request('GET', '/panel/startup?after_update=system', '', array('Sec-Fetch-Site' => 'none'));
+    check($status === 200 && str_contains($html, 'Запуск системы') && str_contains($html, '/panel/startup/continue'), 'Startup wait page offers emergency access');
+    [$status, , , $data] = request('GET', '/panel/startup/status', '', array('Origin' => $base, 'Accept' => 'application/json'));
+    check($status === 200 && $data['data']['should_wait'] && !$data['data']['main_ready'], 'Startup status reports supervisor absence');
+    [$status] = request('POST', '/panel/startup/continue', '', array('Origin' => $base));
+    check($status === 403, 'Startup bypass requires CSRF');
+    [$status, , $headers] = request('POST', '/panel/startup/continue', http_build_query(array('_md_csrf' => $token)), array('Origin' => $base));
+    check($status === 303 && $headers['location'] === '/panel/saverestore.html', 'Startup bypass returns to update page');
+    [$status, , , $data] = request('GET', '/panel/startup/status', '', array('Origin' => $base, 'Accept' => 'application/json'));
+    check($status === 200 && !$data['data']['should_wait'], 'Manual bypass persists for this outage');
     $passkeyHeaders = array('Content-Type' => 'application/json', 'Origin' => $base, 'X-CSRF-Token' => $token);
     [$status] = request('POST', '/panel/passkeys/users/list', '{"userId":1}', $passkeyHeaders, false);
     check($status === 401, 'User passkey management requires admin session');

@@ -1,13 +1,19 @@
 <?php
 
-/** 2026-11-11 — быстрый старт без тяжёлого обслуживания; готовность main подтверждается его PID. */
+/**
+ * 2026-11-11 — быстрый старт без тяжёлого обслуживания; готовность main подтверждается его PID.
+ * 2026-12-23 — публикация этапов инициализации для страницы ожидания.
+ */
 
 chdir(dirname(__FILE__) . '/../');
 
 include_once("./config.php");
+$mainReadiness = new \MajorDoMo\Core\Cycles\CycleReadiness(ROOT);
+$mainReadiness->markProgress('loader');
 include_once("./lib/loader.php");
 include_once("./lib/threads.php");
 
+$mainReadiness->markProgress('settings');
 include_once("./load_settings.php");
 include_once(DIR_MODULES . "control_modules/control_modules.class.php");
 
@@ -16,6 +22,7 @@ $ctl = new control_modules();
 setGlobal((str_replace('.php', '', basename(__FILE__))) . 'Run', time(), 1);
 $cycleVarName = 'ThisComputer.' . str_replace('.php', '', basename(__FILE__)) . 'Run';
 
+$mainReadiness->markProgress('startup');
 setGlobal('ThisComputer.started_time', time());
 // Пользовательский StartUp не должен задерживать запуск ядра или обрывать main.
 if (!\MajorDoMo\Core\Core::queue()->enqueueRuntime('method', array(), 'ThisComputer.StartUp')) {
@@ -23,6 +30,7 @@ if (!\MajorDoMo\Core\Core::queue()->enqueueRuntime('method', array(), 'ThisCompu
 }
 processSubscriptionsSafe('startup');
 
+$mainReadiness->markProgress('timers');
 $sqlQuery = "SELECT *
                FROM classes
               WHERE TITLE = 'timer'";
@@ -52,7 +60,7 @@ $started_time = time();
 $objects = array();
 $total = 0;
 
-(new \MajorDoMo\Core\Cycles\CycleReadiness(ROOT))->markReady();
+$mainReadiness->markReady();
 echo date("H:i:s") . " running " . basename(__FILE__) . "\n";
 set_time_limit(0);
 while (1) {

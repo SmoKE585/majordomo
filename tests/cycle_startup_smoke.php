@@ -3,7 +3,7 @@
 /** 2026-11-11 — настоящий main с заглушками, готовность процессов, heartbeat и таймауты без рабочих сервисов. */
 putenv('APP_ENV=testing'); putenv('DB_CONNECTION=sqlite'); putenv('DB_DATABASE=:memory:'); putenv('USE_REDIS=false');
 require dirname(__DIR__) . '/lib/core.class.php';
-use MajorDoMo\Core\{Config, Console\PhpToolRunner, Cycles\CycleReadiness};
+use MajorDoMo\Core\{Config, Console\PhpToolRunner, Cycles\CycleReadiness, Cycles\CycleStateStore, Cycles\CycleStartupStatus, Cycles\CycleStartupPage, Http\Session};
 error_reporting(E_ALL);
 set_error_handler(static function ($severity, $message, $file, $line) { throw new ErrorException($message, 0, $severity, $file, $line); });
 $root = sys_get_temp_dir() . '/mjd-startup-' . bin2hex(random_bytes(8));
@@ -67,9 +67,39 @@ try {
     $mainReadiness->reset();
 
     mkdir($root . '/scripts', 0700);
+    file_put_contents($root . '/scripts/cycle_worker.php', '<?php');
     mkdir($root . '/lib', 0700);
     mkdir($root . '/modules/control_modules', 0700, true);
     copy($project . '/scripts/cycle_main.php', $root . '/scripts/cycle_main.php');
+    $store = new CycleStateStore($root);
+    $store->mergeDefaults(array('cycle_main', 'cycle_worker'));
+    $store->setSupervisorPid(getmypid());
+    $runtime = array('startup_pending' => true, 'cycles' => array('cycle_main' => array('pid' => getmypid(), 'online' => true, 'heartbeat_at' => time())));
+    $store->touchSupervisor($runtime);
+    $startup = new CycleStartupStatus($root);
+    $mainReadiness->markProgress('settings');
+    $status = $startup->snapshot();
+    check(!$status['main_ready'] && $status['main_stage'] === 'settings' && !$mainReadiness->ready(getmypid()), 'Heartbeat не заменяет завершение инициализации main');
+    $mainReadiness->markReady();
+    $status = $startup->snapshot();
+    check($status['main_ready'] && !$status['ready'] && $status['running'] === 1 && $status['expected'] === 2, 'Старт фонового цикла остаётся видимым после готовности main');
+    $session = new Session('startupfixture', $root);
+    $page = new CycleStartupPage($root);
+    check($page->status($session)['should_wait'], 'Обычная админка ждёт запуска');
+    $session->set('cycle_startup_bypass', true);
+    check(!$page->status($session)['should_wait'], 'Ручной обход позволяет открыть админку во время запуска');
+    $runtime['cycles']['cycle_worker'] = array('pid' => getmypid(), 'online' => true, 'heartbeat_at' => time());
+    $runtime['startup_pending'] = false;
+    $store->touchSupervisor($runtime);
+    check($page->status($session)['ready'] && !$session->has('cycle_startup_bypass'), 'Готовность всех циклов завершает ожидание и сбрасывает обход');
+    $mainReadiness->reset();
+    check($page->status($session)['should_wait'], 'При следующей остановке main ожидание снова активно');
+    $mainReadiness->markReady();
+    $store->set('cycle_worker', CycleStateStore::DISABLED);
+    check($startup->snapshot()['ready'] && $startup->snapshot()['expected'] === 1, 'Отключённый цикл не блокирует готовность');
+    $store->clearSupervisorPid();
+    check(!$startup->snapshot()['main_ready'], 'Маркер прошлого main без супервизора не подтверждает готовность');
+    session_write_close();
     foreach (array('lib/loader.php', 'lib/threads.php', 'load_settings.php') as $file) file_put_contents($root . '/' . $file, '<?php');
     file_put_contents($root . '/modules/control_modules/control_modules.class.php', '<?php class control_modules {}');
     $config = <<<'PHP'

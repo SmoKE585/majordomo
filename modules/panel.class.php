@@ -8,6 +8,7 @@
  *
  * Изменения:
  * 2026-12-22 — именованный маршрут управления ключами доступа.
+ * 2026-12-23 — адреса страницы ожидания циклов для активной админки.
  * 2026-10-25 — уведомления получает общий сервис ядра.
  * 2026-10-24 — быстрый чат ИИ-помощника перенесён из меню в шапку панели.
  * 2026-10-23 — обычный переход в модуль ИИ-помощника возвращён в категории меню.
@@ -105,6 +106,8 @@ class panel extends module
         $out['SETTINGS_SITE_LANGUAGE'] = SETTINGS_SITE_LANGUAGE;
 
         $out['AUTH_CSRF'] = $session->csrfToken();
+        $out['CYCLE_STARTUP_URL'] = \MajorDoMo\Core\Http\Routes::url('panel.startup.index');
+        $out['CYCLE_STARTUP_STATUS_URL'] = \MajorDoMo\Core\Http\Routes::url('panel.startup.status');
         $authUser = $session->user() ?: array();
         $out['AUTH_USERNAME'] = $authUser['username'] ?? '';
         // Профиль внизу меню: имя, инициалы и ссылка на свою карточку. Роль —

@@ -7,7 +7,7 @@
 		[#inc websockets.html#]
 	</head>
 
-<body class="md-admin-shell [#if PRINT=="1"#]md-admin-print[#endif#]">
+<body class="md-admin-shell [#if PRINT=="1"#]md-admin-print[#endif#]" data-cycle-startup-url="[#CYCLE_STARTUP_URL|html#]" data-cycle-startup-status="[#CYCLE_STARTUP_STATUS_URL|html#]">
     [#AUTH_PASSKEY_OFFER_HTML#]
 	<script>
 	window.MDJAdminConfig = window.MDJAdminConfig || {};

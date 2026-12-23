@@ -132,13 +132,14 @@ final class DeployUpdateCommand extends Command
 
         $output->section('Готово');
         $output->success(
-            'Система обновлена: ' . $this->shortCommit((string)$result['from'])
+            'Файлы системы обновлены: ' . $this->shortCommit((string)$result['from'])
             . ' → ' . $this->shortCommit((string)$result['to'])
         );
         if (!empty($result['backup'])) {
             $output->muted('Дамп базы: ' . $result['backup']);
         }
         $output->muted('Запись версии в конфиг модуля сделает панель при первом открытии (pending-файл).');
+        $output->muted('Готовность запуска циклов проверяется отдельно на странице /panel/startup.');
         $output->result($result);
         return 0;
     }

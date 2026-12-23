@@ -424,8 +424,9 @@ print_success() {
     local log_path="${LOG_FILE:-}"
     printf '\n'
     rule
-    printf '  %s%s Обновление завершено%s\n' "$C_BOLD$C_GREEN" "$SYM_OK" "$C_RESET"
+    printf '  %s%s Обновление файлов завершено%s\n' "$C_BOLD$C_GREEN" "$SYM_OK" "$C_RESET"
     printf '  Файлы заменены, режим обслуживания снят.\n'
+    printf '  Готовность циклов: страница /panel/startup.\n'
     printf '  Если служба не перезапускалась (--no-restart), перезапустите её вручную.\n'
     printf '  Версия в панели появится при первом открытии: запись восстановится сама.\n'
     if [[ -n "$log_path" ]]; then

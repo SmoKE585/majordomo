@@ -8,6 +8,7 @@ namespace MajorDoMo\Core;
  * The behavioral contract is intentionally the same as the old procedural
  * admin.php: same order of config/loader/settings, same part_load handling,
  * same language placeholder replacement and the same output buffering.
+ * 2026-12-23 — ожидание старта циклов перед обычным входом в админку.
  */
 final class AdminApplication extends Application
 {
@@ -23,6 +24,7 @@ final class AdminApplication extends Application
         // before the setup wizard has written .env and the install marker.
         \MajorDoMo\Core\Install\InstallGate::redirectIfRequired($this->root);
         \MajorDoMo\Core\Auth\AuthGate::enforce($this->root);
+        (new Cycles\CycleStartupPage($this->root))->enforce(Core::session($this->root));
 
         require_once $this->root . '/lib/admin_router.php';
 

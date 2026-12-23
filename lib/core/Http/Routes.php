@@ -6,6 +6,12 @@ namespace MajorDoMo\Core\Http;
 final class Routes
 {
     private const ROUTES = array(
+        'panel.index' => array('panel/', null),
+        'panel.saverestore.index' => array('panel/saverestore.html', null),
+        'panel.market.index' => array('panel/market.html', null),
+        'panel.startup.index' => array('panel/startup', 'cycle-startup'),
+        'panel.startup.status' => array('panel/startup/status', 'cycle-startup-status'),
+        'panel.startup.continue' => array('panel/startup/continue', 'cycle-startup-continue'),
         'panel.users.index' => array('panel/users.html', null),
         'panel.users.edit' => array('panel/users/{id}.html', null),
         'auth.passkeys.index' => array('panel/passkeys', 'passkeys'),
@@ -45,7 +51,7 @@ final class Routes
     {
         $endpoints = array();
         foreach (self::ROUTES as $name => $definition) {
-            if ($definition[1] !== null) $endpoints[$definition[1]] = self::url($name);
+            if (str_starts_with($name, 'auth.passkeys.')) $endpoints[$definition[1]] = self::url($name);
         }
         return $endpoints;
     }

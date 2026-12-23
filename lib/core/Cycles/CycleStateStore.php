@@ -7,6 +7,7 @@ namespace MajorDoMo\Core\Cycles;
  * 2026-10-26 — state/lock доступны и CLI под root, и cycle.php под www-data:
  *              иначе супервизор читал пустое состояние и терял stop/disable.
  * 2026-10-25 — исчерпание попыток хранится отдельно от остановки администратором.
+ * 2026-12-23 — снимок текущего запуска циклов публикуется вместе с heartbeat супервизора.
  *
  * Cycle processes are children of the long-running `cycle.php` supervisor, so
  * a web request cannot signal them directly. The legacy implementation used
@@ -230,6 +231,7 @@ final class CycleStateStore
         $this->mutate(function (array $state) use ($pid): array {
             $state['supervisor_pid'] = $pid > 0 ? $pid : null;
             $state['supervisor_heartbeat'] = time();
+            $state['runtime'] = array();
             return $state;
         });
     }
@@ -238,11 +240,12 @@ final class CycleStateStore
      * Called by the supervisor every loop. The heartbeat is what makes
      * `isSupervisorRunning()` trustworthy after a crash or a container restart.
      */
-    public function touchSupervisor(): void
+    public function touchSupervisor(?array $runtime = null): void
     {
-        $this->mutate(function (array $state): array {
+        $this->mutate(function (array $state) use ($runtime): array {
             $state['supervisor_pid'] = getmypid();
             $state['supervisor_heartbeat'] = time();
+            if ($runtime !== null) $state['runtime'] = $runtime;
             return $state;
         });
     }
@@ -254,6 +257,7 @@ final class CycleStateStore
             if ((int)($state['supervisor_pid'] ?? 0) === $pid) {
                 $state['supervisor_pid'] = null;
                 $state['supervisor_heartbeat'] = null;
+                $state['runtime'] = array();
             }
             return $state;
         });
@@ -371,6 +375,7 @@ final class CycleStateStore
             'reload' => null,
             'supervisor_pid' => null,
             'supervisor_heartbeat' => null,
+            'runtime' => array(),
             'cycles' => array(),
         );
     }

@@ -13,6 +13,7 @@ use MajorDoMo\Core\Api\HookContext;
  * Изменения: 2026-10-22 — проверенный webhook пропускает только собственный вызов.
  * Изменения: 2026-12-22 — вход и управление собственными ключами WebAuthn.
  * Изменения: 2026-12-22 — администратор может просматривать и отзывать ключи выбранного пользователя.
+ * Изменения: 2026-12-23 — защищённая страница ожидания циклов и ручной обход.
  */
 final class AuthGate
 {
@@ -43,12 +44,25 @@ final class AuthGate
             }
             if ($operation === 'login') $this->login($session);
             if (in_array($operation, array('passkey-login-options', 'passkey-login'), true)) $this->passkeyAction($session, $operation, null);
-            $user = isset($_SESSION['md_admin']) ? (new Authentication($session, $this->users()))->current() : null;
+            $user = isset($_SESSION['md_admin']) ? (new Authentication($session, $this->users()))->current(null, $operation !== 'cycle-startup-status') : null;
             if ($user === null) {
                 if ($this->isAjax() || ($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') $this->failure(401, 'authentication_required', 'Необходимо войти в систему.');
                 header('Location: ' . self::loginUrl(), true, 302); exit;
             }
             if (!RequestGuard::allowed($session, $_SERVER, $_POST)) $this->failure(403, 'csrf_failed', 'Запрос отклонён. Обновите страницу.');
+            if (in_array($operation, array('cycle-startup', 'cycle-startup-status', 'cycle-startup-continue'), true)) {
+                $startup = new \MajorDoMo\Core\Cycles\CycleStartupPage($this->root);
+                if ($operation === 'cycle-startup-continue') {
+                    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST' || !$session->checkCsrf($_POST['_md_csrf'] ?? null)) $this->failure(403, 'csrf_failed', 'Запрос отклонён.');
+                    $startup->continue($session);
+                }
+                if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'GET') $this->failure(405, 'method_not_allowed', 'Метод не поддерживается.');
+                if ($operation === 'cycle-startup') $startup->page($session);
+                header('Cache-Control: no-store');
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode(array('ok' => true, 'data' => $startup->status($session)), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                exit;
+            }
             if ($operation === 'passkeys') $this->passkeyPage($session);
             if (in_array($operation, array('passkey-list', 'passkey-register-options', 'passkey-register', 'passkey-delete', 'passkey-admin-list', 'passkey-admin-delete'), true)) $this->passkeyAction($session, $operation, $user);
             if ($operation === 'logout') {

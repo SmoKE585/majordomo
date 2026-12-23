@@ -115,6 +115,8 @@ if (isset($_SERVER['REQUEST_METHOD']) &&
     !preg_match('/\/ajax\//', $_SERVER['REQUEST_URI']) &&
     !preg_match('/\/api/', $_SERVER['REQUEST_URI']) &&
     !preg_match('/admin\.php/', $_SERVER['REQUEST_URI']) &&
+    // Админка использует собственную страницу ожидания и ручной аварийный обход.
+    !preg_match('#/panel(?:/|$)#', (string)parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH)) &&
     !preg_match('/xray\.html/', $_SERVER['REQUEST_URI']) &&
     !defined('NO_DATABASE_CONNECTION')
 ) {
@@ -123,7 +125,7 @@ if (isset($_SERVER['REQUEST_METHOD']) &&
     $maincycleTimeout = 60;
     $maincycleTimePassed = time() - $maincycleUpdate;
     if ($maincycleTimePassed > $maincycleTimeout) { //main cycle is offline
-        if ($_GET['system_call']) {
+        if (!empty($_GET['system_call'])) {
             echo "Main cycle is down (timeout: $maincycleTimePassed)";
         } else {
             echo "<html><head>
