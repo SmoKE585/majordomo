@@ -28,6 +28,7 @@ $rootDir = dirname(__DIR__);
 $nginxConfigPath = $rootDir . DIRECTORY_SEPARATOR . 'docs/deploy/nginx.conf.sample';
 
 require_once($rootDir . '/lib/admin_router.php');
+require_once($rootDir . '/lib/core/Http/Routes.php');
 
 if (!is_file($nginxConfigPath)) {
     fwrite(STDERR, "docs/deploy/nginx.conf.sample not found\n");
@@ -67,6 +68,13 @@ function routingCheck(bool $condition, string $message): void
 }
 
 // --- Inbound: pretty path -> legacy query --------------------------------
+
+$namedRoute = \MajorDoMo\Core\Http\Routes::url('auth.passkeys.index', array(), '/instance/');
+routingCheck($namedRoute === '/instance/panel/passkeys', 'Named route respects root');
+routingCheck(\MajorDoMo\Core\Http\Routes::authOperation($namedRoute, '/instance/') === 'passkeys', 'Named route resolves to auth operation');
+routingCheck(\MajorDoMo\Core\Http\Routes::authOperation($namedRoute . '/unknown', '/instance/') === null, 'Named route has no catch-all');
+routingCheck(\MajorDoMo\Core\Http\Routes::url('panel.users.edit', array('id' => 12, 'tab' => 'profile'), '/') === '/panel/users/12.html?tab=profile', 'Named route builds path and query parameters');
+routingCheck(routingResolve('/panel/users/12.html')['id'] === '12', 'Named module link retains legacy inbound mapping');
 
 $objectPath = '/panel/class/10/object/7/properties.html';
 $objectQuery = routingResolve($objectPath);

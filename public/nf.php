@@ -52,6 +52,11 @@ include_once("./lib/admin_router.php");
 // URL conversion rules live in lib/admin_router.php and are shared with the
 // outbound link prettifier, so inbound and outbound routing can never drift.
 $rootHTML = ROOTHTML;
+$namedPath = (string)parse_url($requestUri, PHP_URL_PATH);
+if (\MajorDoMo\Core\Http\Routes::authOperation($namedPath, $rootHTML) !== null) {
+    include_once(__DIR__ . '/admin.php');
+    exit;
+}
 $requests = mdj_admin_route_table($rootHTML);
 
 // Admin root: /panel/ and /panel (no .html suffix).

@@ -9,6 +9,7 @@ use MajorDoMo\Core\Core;
 /**
  * Управление автоматическим обслуживанием через общий CLI.
  * 2026-11-11 — расписание, результаты, отдельный этап и изоляция дочерней группы процессов.
+ * 2026-12-22 — ежедневный этап shoutbox.
  */
 final class MaintenanceRunCommand extends Command
 {
@@ -17,7 +18,7 @@ final class MaintenanceRunCommand extends Command
     public function description(): string { return 'Выполнить обслуживание по расписанию или отдельный этап'; }
     public function options(): array
     {
-        return array('task=' => 'Этап: cleanup, backup, files, tables', 'status' => 'Показать последние результаты без подключения к БД',
+        return array('task=' => 'Этап: cleanup, shoutbox, backup, files, tables', 'status' => 'Показать последние результаты без подключения к БД',
             'force' => 'Запустить все этапы сейчас, независимо от расписания');
     }
 

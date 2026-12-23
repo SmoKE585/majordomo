@@ -35,6 +35,10 @@ $theme = ($_COOKIE['theme'] ?? '') === 'dark' ? 'dark' : 'light';
         </div>
         <?= MDJUI::button('Войти', array('type' => 'submit', 'icon' => 'login', 'size' => 'lg', 'class' => 'md-auth__submit')) ?>
     </form>
+    <div data-md-passkey-login data-endpoints="<?= MDJUI::e(json_encode(\MajorDoMo\Core\Http\Routes::passkeyEndpoints(), JSON_THROW_ON_ERROR)) ?>" data-csrf="<?= MDJUI::e($csrf) ?>" hidden class="md-ui-form-stack mt-3">
+        <?= MDJUI::button('Войти с ключом доступа', array('type' => 'button', 'icon' => 'key', 'size' => 'lg', 'attrs' => array('data-passkey-sign-in' => true))) ?>
+        <p data-passkey-status role="status" class="small mb-0"></p>
+    </div>
     <?php $form = ob_get_clean(); echo MDJUI::card(array(), $form); ?>
 </main>
 <script src="<?= MDJUI::e($rootUrl) ?>assets/admin/admin.js?v=2026-10-23-panel-fix" defer></script>

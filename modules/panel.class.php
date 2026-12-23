@@ -7,6 +7,7 @@
  * Оболочка админки: навигация, уведомления и содержимое модулей.
  *
  * Изменения:
+ * 2026-12-22 — именованный маршрут управления ключами доступа.
  * 2026-10-25 — уведомления получает общий сервис ядра.
  * 2026-10-24 — быстрый чат ИИ-помощника перенесён из меню в шапку панели.
  * 2026-10-23 — обычный переход в модуль ИИ-помощника возвращён в категории меню.
@@ -116,8 +117,20 @@ class panel extends module
         $out['AUTH_USER_ROLE'] = $out['AUTH_USERNAME'] !== '' ? 'Администратор' : '';
         $out['AUTH_USER_INITIALS'] = $this->userInitials((string)$out['AUTH_USER_NAME']);
         $out['AUTH_USER_PROFILE_URL'] = $out['AUTH_USER_ID'] > 0
-            ? '?action=users&view_mode=edit_users&id=' . $out['AUTH_USER_ID']
-            : '?action=users';
+            ? \MajorDoMo\Core\Http\Routes::url('panel.users.edit', array('id' => $out['AUTH_USER_ID']))
+            : \MajorDoMo\Core\Http\Routes::url('panel.users.index');
+        $out['AUTH_PASSKEYS_URL'] = \MajorDoMo\Core\Http\Routes::url('auth.passkeys.index');
+        $out['AUTH_PASSKEY_OFFER_HTML'] = '';
+        if ($session->pull('passkey_offer', false)) {
+            require_once(ROOT . 'lib/ui/MDJUI.php');
+            $out['AUTH_PASSKEY_OFFER_HTML'] = MDJUI::modal(array(
+                'id' => 'passkeyOffer', 'title' => 'Вход с ключом доступа',
+                'attrs' => array('data-md-passkey-offer' => true, 'data-csrf' => $out['AUTH_CSRF'],
+                    'data-endpoints' => json_encode(\MajorDoMo\Core\Http\Routes::passkeyEndpoints(), JSON_THROW_ON_ERROR)),
+                'footer' => MDJUI::button('Позже', array('variant' => 'secondary', 'attrs' => array('data-bs-dismiss' => 'modal')))
+                    . MDJUI::button('Добавить ключ', array('href' => $out['AUTH_PASSKEYS_URL'], 'icon' => 'key')),
+            ), '<p class="mb-0">В следующий раз войдите по лицу, отпечатку пальца или PIN устройства.</p>');
+        }
 
         global $ajax_panel;
         if ($ajax_panel) {

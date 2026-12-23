@@ -7,11 +7,17 @@ use MajorDoMo\Core\Config;
 /**
  * Учётные записи без загрузки модулей; секреты остаются внутри сервиса.
  * Изменения: 2026-10-23 — вход всех пользователей и профиль с объектом/классом.
+ * Изменения: 2026-12-22 — общий доступ к ключам WebAuthn текущей учётной записи.
  */
 final class UserAccounts
 {
     /** PDO supports isolated SQLite tests; production uses the existing mysqli extension. */
     public function __construct(private \mysqli|\PDO $connection) {}
+
+    public function passkeys(): \MajorDoMo\Core\Auth\Passkeys
+    {
+        return new \MajorDoMo\Core\Auth\Passkeys($this, $this->connection);
+    }
 
     public static function connect(): self
     {

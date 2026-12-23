@@ -8,10 +8,11 @@ use MajorDoMo\Core\Console\PhpToolRunner;
 /**
  * Расписание обслуживания с сохранением результатов и ограниченными повторами.
  * 2026-11-11 — лёгкая очистка каждые 15 минут; тяжёлые этапы после 04:00 в отдельных процессах.
+ * 2026-12-22 — ежедневная очистка истории Shoutbox.
  */
 final class AutomaticMaintenance
 {
-    public const TASKS = array('cleanup', 'backup', 'files', 'tables');
+    public const TASKS = array('cleanup', 'shoutbox', 'backup', 'files', 'tables');
 
     public function __construct(private string $root, private ?\Closure $execute = null) {}
 

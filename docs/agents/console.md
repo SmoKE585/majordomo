@@ -134,7 +134,7 @@ php majordomo list config --json
 | `maintenance:on` | включить `cms/maintenance.json`; `--reason`, `--ttl`, `--message` |
 | `maintenance:off` | выключить режим и снять `cms/cycles/deploy.hold` |
 | `maintenance:status` | состояние маркера и ошибки |
-| `maintenance:run` | обслуживание по расписанию; `--force` — все этапы сейчас, `--task=cleanup\|backup\|files\|tables` — один этап, `--status` — результаты без БД; поддерживает `--json` |
+| `maintenance:run` | обслуживание по расписанию; `--force` — все этапы сейчас, `--task=cleanup\|shoutbox\|backup\|files\|tables` — один этап, `--status` — результаты без БД; поддерживает `--json` |
 | `deploy:update` | системное обновление без HTTP: `--check`, `--plan`, `--yes`, `--branch`, `--url`; вызывается `deploy.sh` |
 | `systemd:set` | создать unit `majordomo-<user>`; `--apply`, `--disable-old`, `--fix-owner`, `--dry-run` |
 | `systemd:give-permissions` | wrapper + sudoers, только точные действия `systemctl` |

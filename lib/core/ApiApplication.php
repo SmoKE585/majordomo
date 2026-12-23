@@ -8,6 +8,7 @@ use MajorDoMo\Core\Install\{InstallGate, InstallState};
 /**
  * HTTP-граница API ядра.
  * Изменения: 2026-10-23 — пользовательские сеансы и CORS для поддоменов BASE_URL.
+ * Изменения: 2026-12-22 — публичные маршруты входа по WebAuthn.
  * Изменения: 2026-10-22 — отдельная ветка публичных /api/hooks/<secret>.
  * Изменения: 2026-10-22 — результат AccessPolicy передаётся в Request как actor.
  * Изменения: 2026-10-23 — сбои API (5xx и прерванный запрос) регистрируются в
@@ -108,7 +109,7 @@ final class ApiApplication extends Application
             $gate = new Auth\AuthGate($this->root, $this->usersFactory);
             $identity = null;
             $authRoute = !$legacy && ($probe->segments[0] ?? '') === 'auth';
-            $login = !$legacy && $probe->segments === array('auth', 'login');
+            $login = !$legacy && in_array($probe->segments, array(array('auth', 'login'), array('auth', 'passkeys', 'login'), array('auth', 'passkeys', 'login', 'options')), true);
             if ($authRoute) Contract::match($probe);
             // Вход публичен: просроченная cookie панели не мешает новому сеансу.
             if ($login) $actor = 'anonymous';

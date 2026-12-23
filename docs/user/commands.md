@@ -11,7 +11,7 @@ order: 10
 
 Автообслуживание: `php majordomo maintenance:run --status` показывает результаты;
 `php majordomo maintenance:run` выполняет наступившие по расписанию этапы,
-`--force` запускает все этапы сейчас, `--task=cleanup|backup|files|tables` — один.
+`--force` запускает все этапы сейчас, `--task=cleanup|shoutbox|backup|files|tables` — один.
 По умолчанию очистка выполняется каждые 15 минут, ночные копии и проверка MyISAM —
 после 04:00. Подробности и ограничения — [автоматическое обслуживание](../agents/automatic-maintenance.md).
 

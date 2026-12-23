@@ -3,6 +3,7 @@ namespace MajorDoMo\Core\Auth;
 use MajorDoMo\Core\Http\Session;
 use MajorDoMo\Core\Users\UserAccounts;
 
+/** Изменения: 2026-12-22 — создание сеанса администратора после WebAuthn. */
 final class Authentication
 {
     public function __construct(private Session $session, private UserAccounts $users) {}
@@ -26,6 +27,18 @@ final class Authentication
     {
         $user = $this->users->verifyAdmin($username, $password);
         if ($user === null) return false;
+        return $this->start($user);
+    }
+
+    public function loginPasskey(array $verifiedUser): bool
+    {
+        $user = $this->users->adminState((int)$verifiedUser['id']);
+        if ($user === null || !hash_equals($user['stamp'], $verifiedUser['stamp'])) return false;
+        return $this->start($user);
+    }
+
+    private function start(array $user): bool
+    {
         $this->session->logout();
         $_SESSION['md_admin'] = array('id' => $user['id'], 'stamp' => $user['stamp'], 'username' => $user['username'], 'name' => $user['name'], 'created' => time(), 'last' => time());
         return true;

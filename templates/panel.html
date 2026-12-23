@@ -8,6 +8,7 @@
 	</head>
 
 <body class="md-admin-shell [#if PRINT=="1"#]md-admin-print[#endif#]">
+    [#AUTH_PASSKEY_OFFER_HTML#]
 	<script>
 	window.MDJAdminConfig = window.MDJAdminConfig || {};
 	window.MDJAdminConfig.flashNotifications = [#if FLASH_NOTIFICATIONS_JSON!=""#][#FLASH_NOTIFICATIONS_JSON#][#else#][][#endif#];
@@ -268,6 +269,7 @@
 					[#if HIDE_LEFT_PANEL="1"#]
 					[#inc panel_notifications_bell.php#]
 					<!-- Меню скрыто — профиль и выбор темы остаются доступны в шапке. -->
+					<a class="md-topbar-action" href="[#AUTH_PASSKEYS_URL|html#]" title="Ключи доступа" aria-label="Ключи доступа"><i class="ti ti-key" aria-hidden="true"></i></a>
 					<form method="post" action="<#ROOTHTML#>admin.php?auth=logout">
 						<input type="hidden" name="_md_csrf" value="[#AUTH_CSRF|html#]">
 						<button type="submit" class="md-topbar-action" title="[#AUTH_USERNAME|html#]" aria-label="Выйти из системы"><i class="ti ti-logout" aria-hidden="true"></i><span>Выйти</span></button>

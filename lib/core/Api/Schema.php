@@ -9,6 +9,7 @@ use MajorDoMo\Core\Database;
  * Изменения: 2026-10-23 — тип webhook, сценарий и собственный PHP-код.
  * Изменения: 2026-10-23 — отдельная таблица пользовательских сеансов.
  * Изменения: 2026-10-22 — добавлена схема api_hooks.
+ * Изменения: 2026-12-22 — ключи и одноразовые запросы WebAuthn.
  */
 final class Schema
 {
@@ -66,9 +67,25 @@ final class Schema
     {
         $db->requireExec(self::sql());
         $db->requireExec(self::userSessionsSql());
+        foreach (self::passkeyStatements() as $statement) $db->requireExec($statement);
         foreach (self::hooksStatements() as $statement) {
             $db->requireExec($statement);
         }
+    }
+
+    public static function passkeyStatements(bool $sqlite = false): array
+    {
+        $id = $sqlite ? 'INTEGER PRIMARY KEY AUTOINCREMENT' : 'bigint unsigned NOT NULL AUTO_INCREMENT PRIMARY KEY';
+        $tail = $sqlite ? '' : ' ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4';
+        return array(
+            "CREATE TABLE IF NOT EXISTS auth_passkeys (ID $id, USER_ID int unsigned NOT NULL, USER_STAMP char(64) NOT NULL,
+                CREDENTIAL_HASH char(64) NOT NULL UNIQUE, CREDENTIAL_ID text NOT NULL, USER_HANDLE varchar(100) NOT NULL,
+                PUBLIC_KEY text NOT NULL, SIGN_COUNT bigint NOT NULL, NAME varchar(190) NOT NULL,
+                CREATED_AT bigint NOT NULL, LAST_USED_AT bigint DEFAULT NULL)$tail",
+            "CREATE TABLE IF NOT EXISTS auth_passkey_challenges (CHALLENGE_HASH char(64) NOT NULL PRIMARY KEY,
+                PURPOSE varchar(16) NOT NULL, ORIGIN varchar(255) NOT NULL, USER_ID int unsigned NOT NULL,
+                USER_STAMP char(64) NOT NULL, USER_HANDLE varchar(100) NOT NULL, EXPIRES_AT bigint NOT NULL)$tail",
+        );
     }
 
     public static function userSessionsSql(bool $sqlite = false): string

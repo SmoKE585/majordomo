@@ -10,6 +10,7 @@ use MajorDoMo\Core\{Config, NetworkAccess};
  * и три ошибки одного устройства (например, планшета за локальным прокси без
  * X-Forwarded-For) блокировали вход всему дому. Теперь такие попытки
  * проверяются как обычно, но в счётчик блокировки не идут и видны в auth.log.
+ * 2026-12-22 — отдельная корзина для запросов WebAuthn без блокировки обычного входа.
  */
 final class LoginAttempts
 {
@@ -59,6 +60,23 @@ final class LoginAttempts
         $this->record('unblocked_cli', $ip, '');
     }
 
+    public function challengeRetry(string $ip, ?int $now = null): int
+    {
+        if ($this->unattributable($ip)) return 0;
+        $now ??= time();
+        return $this->locked(static function (array &$state) use ($ip, $now): int {
+            foreach ($state as $key => $entry) if (($entry['until'] ?? 0) <= $now && ($entry['since'] ?? 0) <= $now - 900) unset($state[$key]);
+            $key = hash('sha256', 'passkey-challenge:' . $ip);
+            if (count($state) >= 10000 && !isset($state[$key])) return 60;
+            $entry = $state[$key] ?? array('since' => $now, 'count' => 0, 'until' => 0);
+            if ($entry['since'] <= $now - 60) $entry = array('since' => $now, 'count' => 0, 'until' => 0);
+            if ($entry['count'] >= 20) return max(1, $entry['since'] + 60 - $now);
+            $entry['count']++;
+            $state[$key] = $entry;
+            return 0;
+        }, 'passkey-challenges.json');
+    }
+
     /**
      * Полный сброс счётчиков и блокировок (CLI `auth:reset`).
      * Нужен, когда ключ блокировки не IP: например, пока адрес клиента не
@@ -97,11 +115,11 @@ final class LoginAttempts
         $line = json_encode(array('time' => gmdate('c'), 'event' => $event, 'ip' => $ip, 'login' => mb_substr($username, 0, 255)), JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR) . "\n";
         if (file_put_contents($directory . '/auth.log', date('H:i:s') . ' ' . explode(' ', microtime())[0] . ' ' . $line, FILE_APPEND | LOCK_EX) === false) throw new \RuntimeException('Не удалось записать журнал авторизации.');
     }
-    private function locked(callable $operation): mixed
+    private function locked(callable $operation, string $filename = 'login-attempts.json'): mixed
     {
         $directory = $this->root . '/var/security';
         self::directory($directory);
-        $file = fopen($directory . '/login-attempts.json', 'c+');
+        $file = fopen($directory . '/' . $filename, 'c+');
         if ($file === false) throw new \RuntimeException('Не удалось открыть защиту входа.');
         try {
             if (!flock($file, LOCK_EX)) throw new \RuntimeException('Не удалось заблокировать защиту входа.');

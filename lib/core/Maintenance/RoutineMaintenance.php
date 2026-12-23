@@ -7,6 +7,7 @@ use MajorDoMo\Core\{Config, Core, Database};
 /**
  * Регулярная очистка, ночные копии и проверка MyISAM вне основного цикла.
  * 2026-11-11 — убраны массовый CHECK InnoDB, удаление текущих картинок и исправление часов через DELETE.
+ * 2026-12-22 — отдельная ежедневная очистка сообщений старше 30 дней.
  */
 final class RoutineMaintenance
 {
@@ -24,6 +25,7 @@ final class RoutineMaintenance
             return match ($task) {
                 'cleanup' => $this->cleanup(), 'backup' => $this->backup(),
                 'files' => $this->files(), 'tables' => $this->tables(),
+                'shoutbox' => $this->shoutbox(),
             };
         } finally { flock($lock, LOCK_UN); fclose($lock); }
     }
@@ -57,6 +59,20 @@ final class RoutineMaintenance
         $ids = implode(',', array_map('intval', array_column($rows, 'ID')));
         $this->db->requireExec("DELETE FROM $table WHERE ID IN ($ids) AND $where");
         return $this->db->affectedRows();
+    }
+
+    private function shoutbox(): array
+    {
+        $removed = 0;
+        if ($this->db->tableExists('shouts')) {
+            $cutoff = date('Y-m-d H:i:s', time() - 30 * 86400);
+            // За один ночной запуск удаляем всю просроченную историю небольшими порциями.
+            do {
+                $count = $this->deleteBatch('shouts', "ADDED<'$cutoff'");
+                $removed += $count;
+            } while ($count > 0);
+        }
+        return array('shouts_removed' => $removed);
     }
 
     private function backup(): array

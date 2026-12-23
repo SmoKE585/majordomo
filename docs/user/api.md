@@ -65,6 +65,15 @@ order: 30
 | POST | `/api/v1/auth/login` | `access_token`, `token_type`, сроки и `user`. JSON: `username`, `password`. Предварительный ключ не нужен. |
 | GET | `/api/v1/auth/me` | Текущий `user` и сроки. Требуется пользовательский токен. |
 | POST | `/api/v1/auth/logout` | `logged_out: true`, текущий токен отозван. JSON: `{}`. |
+| POST | `/api/v1/auth/passkeys/login/options` | WebAuthn `publicKey` для входа. JSON: `origin`. |
+| POST | `/api/v1/auth/passkeys/login` | Вход по подтверждённому ключу и обычный пользовательский токен. |
+| GET | `/api/v1/auth/passkeys` | Список ключей текущего пользователя. |
+| POST | `/api/v1/auth/passkeys/register/options` | WebAuthn `publicKey` для регистрации. JSON: `origin`. |
+| POST | `/api/v1/auth/passkeys/register` | Добавление ключа после входа. |
+| DELETE | `/api/v1/auth/passkeys/{id}` | Удаление собственного ключа. |
+
+Регистрация и управление ключами требуют пользовательского токена, вход по ключу
+доступен без токена. Форматы данных WebAuthn и авторизация описаны в `/api/v1/openapi.json`.
 
 ```bash
 curl -X POST 'https://YOUR_HOST/api/v1/auth/login' \

@@ -120,6 +120,12 @@ namespace {
         $pdo->exec('CREATE TABLE system_events (ID INTEGER PRIMARY KEY, CREATED TEXT)');
         for ($id = 1; $id <= 1005; $id++) $pdo->exec("INSERT INTO system_events VALUES ($id, '2000-01-01 00:00:00')");
         $cleaned = $service->run('cleanup');
+        $pdo->exec('CREATE TABLE shouts (ID INTEGER PRIMARY KEY, ADDED TEXT)');
+        for ($id = 1; $id <= 1005; $id++) $pdo->exec("INSERT INTO shouts VALUES ($id, '2000-01-01 00:00:00')");
+        $recent = date('Y-m-d H:i:s', time() - 29 * 86400);
+        $pdo->prepare('INSERT INTO shouts VALUES (1006, ?)')->execute(array($recent));
+        check($service->run('shoutbox')['shouts_removed'] === 1005, 'Shoutbox удаляет все просроченные записи партиями');
+        check((int)$pdo->query('SELECT ID FROM shouts')->fetchColumn() === 1006 && $service->run('shoutbox')['shouts_removed'] === 0, 'Свежие сообщения сохраняются, повтор идемпотентен');
         check($cleaned['audit_rows'] === 3 && Core::$pruned[0][1] === 4, 'Аудит чистится с ограничением времени');
         check((int)$pdo->query('SELECT COUNT(*) FROM system_events')->fetchColumn() === 1000, 'Очистка событий сохраняет не менее тысячи последних записей');
         $pdo->exec("INSERT INTO system_events VALUES (1000000, '2000-01-01 00:00:00')");

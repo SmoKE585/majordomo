@@ -5,6 +5,7 @@ namespace MajorDoMo\Core\Api;
 /**
  * Общий каталог маршрутов, валидации и OpenAPI.
  * Изменения: 2026-10-25 — общий список непрочитанных уведомлений панели.
+ * Изменения: 2026-12-22 — регистрация, вход и управление ключами доступа.
  * Изменения: 2026-10-23 — вход, профиль и выход пользователя по временному токену.
  * Изменения: 2026-10-22 — внешние операции сообщений и подписок вместо /objects/.
  * Изменения: 2026-10-22 — служебные маршруты панели /api/v1/panel/*.
@@ -18,6 +19,10 @@ final class Contract
             'title' => $string, 'priority' => array('type' => 'integer'), 'roomIcon' => array('type' => 'string', 'maxLength' => 255),
         ));
         $params = array('type' => 'object', 'additionalProperties' => true);
+        $passkeyOptions = array('type' => 'object', 'required' => array('origin'), 'additionalProperties' => false, 'properties' => array('origin' => $string));
+        $binary = array('type' => 'string', 'minLength' => 1, 'maxLength' => 65536);
+        $passkeyResponse = array('credentialId' => $binary, 'clientDataJSON' => $binary);
+        $passkeyBody = static fn(array $extra, array $optional = array()) => array('type' => 'object', 'required' => array_keys($passkeyResponse + $extra), 'additionalProperties' => false, 'properties' => $passkeyResponse + $extra + $optional);
         $speech = array('message' => array('type' => 'string', 'minLength' => 1, 'maxLength' => 10000),
             'level' => array('type' => 'integer', 'minimum' => 0));
         $speechBody = static fn(array $extra, array $required = array()) => array('type' => 'object',
@@ -29,6 +34,12 @@ final class Contract
                 'properties' => array('username' => array('type' => 'string', 'minLength' => 1, 'maxLength' => 255), 'password' => array('type' => 'string', 'minLength' => 1, 'maxLength' => 1024, 'format' => 'password'))), null, array('username' => 'user', 'password' => 'YOUR_PASSWORD')),
             array('GET', '/auth/me', 'authMe', 'Пользователь и срок текущего сеанса', 'Авторизация', null, null, array()),
             array('POST', '/auth/logout', 'authLogout', 'Выход и отзыв текущего токена', 'Авторизация', array('type' => 'object', 'additionalProperties' => false, 'properties' => array()), null, new \stdClass()),
+            array('POST', '/auth/passkeys/login/options', 'authPasskeyLoginOptions', 'Получить запрос для входа с ключом', 'Авторизация', $passkeyOptions, null, array('origin' => 'https://example.com')),
+            array('POST', '/auth/passkeys/login', 'authPasskeyLogin', 'Войти с ключом доступа', 'Авторизация', $passkeyBody(array('authenticatorData' => $binary, 'signature' => $binary, 'userHandle' => $binary)), null, new \stdClass()),
+            array('GET', '/auth/passkeys', 'authPasskeyList', 'Список ключей текущего пользователя', 'Авторизация', null, null, array()),
+            array('POST', '/auth/passkeys/register/options', 'authPasskeyRegisterOptions', 'Получить запрос для создания ключа', 'Авторизация', $passkeyOptions, null, array('origin' => 'https://example.com')),
+            array('POST', '/auth/passkeys/register', 'authPasskeyRegister', 'Создать ключ доступа', 'Авторизация', $passkeyBody(array('attestationObject' => $binary), array('name' => array('type' => 'string', 'maxLength' => 190))), null, new \stdClass()),
+            array('DELETE', '/auth/passkeys/{id}', 'authPasskeyDelete', 'Удалить ключ доступа', 'Авторизация', null, null, array()),
             array('GET', '/objects', 'objects', 'Все объекты', 'Объекты', null, 'objects', array()),
             array('GET', '/objects/{class}', 'objects', 'Объекты класса со значениями свойств', 'Объекты', null, 'objects', array()),
             array('GET', '/data/{target}', 'dataGet', 'Значение свойства или свойства объекта', 'Свойства', null, 'data', array()),
@@ -181,10 +192,11 @@ final class Contract
                 'responses' => array('200' => array('description' => 'Успех. Полезная нагрузка находится в data; meta содержит request_id, timestamp и duration_ms.', 'content' => array('application/json' => array('schema' => array('type' => 'object', 'required' => array('ok', 'data', 'meta'), 'properties' => array('ok' => array('type' => 'boolean', 'enum' => array(true)), 'data' => $dataSchema, 'meta' => array('type' => 'object'))))))));
             foreach (array(400 => 'invalid_json / invalid_path', 401 => 'token_required / invalid_token / token_expired / token_revoked / invalid_credentials / user_token_required', 403 => 'cross_origin_denied', 404 => 'not_found', 405 => 'method_not_allowed', 410 => 'gone', 413 => 'payload_too_large', 415 => 'unsupported_media_type', 422 => 'validation_failed', 429 => 'login_throttled', 500 => 'internal_error', 503 => 'unavailable') as $status => $description) $entry['responses'][(string)$status] = array('description' => $description, 'content' => array('application/json' => array('schema' => array('$ref' => '#/components/schemas/Error'))));
             if (str_starts_with($operation['action'], 'auth')) {
-                $entry['security'] = $operation['action'] === 'authLogin' ? array() : array(array('bearerAuth' => array()), array('apiKey' => array()));
+                $entry['security'] = in_array($operation['action'], array('authLogin', 'authPasskeyLoginOptions', 'authPasskeyLogin'), true) ? array() : array(array('bearerAuth' => array()), array('apiKey' => array()));
                 $entry['description'] = $operation['action'] === 'authLogin'
                     ? 'Вход любого пользователя users с непустым паролем, без API-ключа и cookie. Три ошибки блокируют IP на 15 минут. Токен действует час без HTTP-запросов, максимум 12 часов. expires_at и absolute_expires_at — Unix timestamp. Пароли длиннее 1024 байт отклоняются. В user возвращаются id, username, name, is_admin, linked_object и object с классом. Секрет выдаётся только здесь.'
                     : 'Требуется пользовательский токен mdmu_, постоянный ключ интеграции и cookie администратора не подходят. Истечение: HTTP 401 token_expired; выход, смена пароля/логина или удаление пользователя: 401 token_revoked. details.reauthenticate=true означает необходимость нового входа.';
+                if (in_array($operation['action'], array('authPasskeyLoginOptions', 'authPasskeyLogin'), true)) $entry['description'] = 'Публичный вход WebAuthn без пользовательского токена. Требуется одноразовый challenge и подтверждение устройства.';
             }
             if ($operation['body'] !== null) $entry['requestBody'] = array('required' => true, 'content' => array('application/json' => array('schema' => $operation['body'], 'example' => $operation['example'])));
             if ($operation['action'] === 'module') $entry['description'] = 'Совместимый вызов module::api($params). Дополнительные сегменты после имени модуля доступны в params.request. Query и JSON передаются модулю; результат определяется модулем. Схемы произвольного стороннего модуля ядру неизвестны.';
@@ -204,9 +216,11 @@ final class Contract
             'linked_object' => array('type' => 'string', 'nullable' => true), 'object' => $object));
         $session = array('user' => $user, 'expires_at' => array('type' => 'integer', 'format' => 'int64'), 'absolute_expires_at' => array('type' => 'integer', 'format' => 'int64'), 'idle_timeout' => array('type' => 'integer', 'enum' => array(3600)));
         return match ($action) {
-            'authLogin' => array('type' => 'object', 'required' => array_merge(array_keys($session), array('access_token', 'token_type')), 'properties' => $session + array('access_token' => array('type' => 'string'), 'token_type' => array('type' => 'string', 'enum' => array('Bearer')))),
+            'authLogin', 'authPasskeyLogin' => array('type' => 'object', 'required' => array_merge(array_keys($session), array('access_token', 'token_type')), 'properties' => $session + array('access_token' => array('type' => 'string'), 'token_type' => array('type' => 'string', 'enum' => array('Bearer')))),
             'authMe' => array('type' => 'object', 'required' => array_keys($session), 'properties' => $session),
             'authLogout' => array('type' => 'object', 'required' => array('logged_out'), 'properties' => array('logged_out' => array('type' => 'boolean', 'enum' => array(true)))),
+            'authPasskeyLoginOptions', 'authPasskeyRegisterOptions' => array('type' => 'object', 'required' => array('publicKey'), 'properties' => array('publicKey' => array('type' => 'object', 'additionalProperties' => true))),
+            'authPasskeyList', 'authPasskeyRegister', 'authPasskeyDelete' => array('type' => 'object', 'required' => array('keys'), 'properties' => array('keys' => array('type' => 'array', 'items' => array('type' => 'object', 'properties' => array('id' => array('type' => 'integer'), 'name' => array('type' => 'string'), 'created_at' => array('type' => 'integer'), 'last_used_at' => array('type' => 'integer', 'nullable' => true), 'active' => array('type' => 'boolean')))))),
             'objects' => array('type' => 'array', 'items' => array('type' => 'object', 'additionalProperties' => true)),
             'rooms' => array('type' => 'array', 'items' => $room), 'roomGet', 'roomSave' => $room,
             'roomOrder', 'roomDelete', 'dataSet', 'modulePropertySet' => array('type' => 'object', 'additionalProperties' => true),

@@ -4,6 +4,7 @@ namespace MajorDoMo\Core;
 
 /**
  * Declarative description of runtime configuration.
+ * 2026-12-22 — дополнительные доверенные origin для WebAuthn.
  *
  * Every key is read from `.env` (or a real process environment variable with the
  * same name) unless `computed` is set. The schema is also the source of truth for
@@ -50,6 +51,7 @@ final class ConfigSchema
             'DIR_MODULES' => array('type' => 'string', 'default' => './modules/'),
             'ROOTHTML' => array('type' => 'string', 'default' => '/'),
             'BASE_URL' => array('type' => 'string', 'computed' => true),
+            'PASSKEY_ALLOWED_ORIGINS' => array('type' => 'string', 'optional' => true),
             // Каталог сессий. Пусто — <root>/var/sessions. Фактический путь
             // (в том числе зафиксированный php_admin_value пула php-fpm) ядро
             // определяет само; ключ нужен только для принудительного
